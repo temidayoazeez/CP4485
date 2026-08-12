@@ -1,7 +1,8 @@
 "use client";
-import { useState } from "react";
 
-export default function LoginPage() {
+import { useState } from "react";
+ 
+export default async function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
