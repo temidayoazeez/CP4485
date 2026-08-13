@@ -1,4 +1,6 @@
+import { ObjectId } from "mongodb";
 import { connectToDB } from "./db";
+import { getAuthenticatedUser } from "@/lib/auth";
 
 export async function GET(request) {
   const { searchParams } = new URL(request.url);
@@ -27,30 +29,41 @@ function validateRequest(body) {
   const city = typeof body === "string" ? body : body?.city || body?.name;
 
   if (!city || typeof city !== "string") {
-    return { isValid: false, error: "Request body must include a city string or { city: '...' }." };
+    return {
+      isValid: false,
+      error: "Request body must include a city string or { city: '...' }.",
+    };
   }
 
-  return { isValid: true };
+  return { isValid: true, city };
 }
 
-function returnError() {
-      return new Response(JSON.stringify({ error }), {
-      status: 400,
-      headers: { "Content-Type": "application/json" },
-    });
+function returnError(error) {
+  return new Response(JSON.stringify({ error }), {
+    status: 400,
+    headers: { "Content-Type": "application/json" },
+  });
 }
 
 export async function POST(request) {
+  const user = await getAuthenticatedUser();
+  if (!user) {
+    return new Response(JSON.stringify({ error: "Unauthorized" }), {
+      status: 401,
+      headers: { "Content-Type": "application/json" },
+    });
+  }
+
   const body = await request.json();
-  const { isValid, error } = validateRequest(body);
-  const city = typeof body === "string" ? body : body?.city || body?.name;
+  const { isValid, error, city } = validateRequest(body);
 
   if (!isValid) {
-    return returnError();
+    return returnError(error);
   }
 
   const { db } = await connectToDB();
-  const existingCity = await db.collection("cities").findOne({ city });
+  const userId = new ObjectId(user.userId);
+  const existingCity = await db.collection("cities").findOne({ city, userId });
 
   if (existingCity) {
     return new Response(JSON.stringify({ message: "City already exists", city }), {
@@ -59,25 +72,36 @@ export async function POST(request) {
     });
   }
 
-  const result = await db.collection("cities").insertOne({ city });
+  const result = await db.collection("cities").insertOne({ city, userId });
 
-  return new Response(JSON.stringify({ message: "City added to dashboard", insertedId: result.insertedId }), {
-    status: 201,
-    headers: { "Content-Type": "application/json" },
-  });
+  return new Response(
+    JSON.stringify({ message: "City added to dashboard", insertedId: result.insertedId }),
+    {
+      status: 201,
+      headers: { "Content-Type": "application/json" },
+    }
+  );
 }
 
 export async function DELETE(request) {
+  const user = await getAuthenticatedUser();
+  if (!user) {
+    return new Response(JSON.stringify({ error: "Unauthorized" }), {
+      status: 401,
+      headers: { "Content-Type": "application/json" },
+    });
+  }
+
   const body = await request.json();
-  const { isValid, error } = validateRequest(body);
-  const city = typeof body === "string" ? body : body?.city || body?.name;
+  const { isValid, error, city } = validateRequest(body);
 
   if (!isValid) {
-    return returnError();
+    return returnError(error);
   }
 
   const { db } = await connectToDB();
-  const deleted = await db.collection("cities").deleteOne({ city });
+  const userId = new ObjectId(user.userId);
+  const deleted = await db.collection("cities").deleteOne({ city, userId });
 
   if (deleted.deletedCount === 0) {
     return new Response(JSON.stringify({ message: "City not found", city }), {
