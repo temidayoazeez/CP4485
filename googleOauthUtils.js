@@ -25,23 +25,26 @@ export const getGoogleUser = async (code) => {
   const response = await fetch(
     `https://www.googleapis.com/oauth2/v1/userinfo?alt=json&access_token=${tokens.access_token}`
   );
-  const userInfo = await response.json();
-
-  return userInfo;
+  return response.json();
 };
 
 export const updateOrCreateUserInfo = async (oauthUserInfo) => {
   const { db } = await connectToDB();
-
   const { id, email, name, picture } = oauthUserInfo;
 
   let user = await db.collection("users").findOne({ email });
+
+  if (user?.authProvider === "credentials") {
+    throw new Error("This email uses password login. Sign in with email instead.");
+  }
+
   if (!user) {
     const result = await db.collection("users").insertOne({
       email,
       id,
       name,
       picture,
+      authProvider: "google",
     });
     user = {
       _id: result.insertedId,
@@ -49,6 +52,7 @@ export const updateOrCreateUserInfo = async (oauthUserInfo) => {
       id,
       name,
       picture,
+      authProvider: "google",
     };
   }
 
