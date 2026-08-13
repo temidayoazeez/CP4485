@@ -1,27 +1,31 @@
 "use client";
 
 export default function DashboardButton({ weather, isDashboard = false }) {
-
-    const handleClick = async () => {
-        const city = weather?.city || weather?.name;
-        if (!city) {
-            console.error("Unable to determine city for dashboard action.");
-            return;
-        }
-
-        const response = await fetch("/api", {
-            method: isDashboard ? "DELETE" : "POST",
-            headers: {
-                "Content-Type": "application/json"
-            },
-            body: JSON.stringify({ city })
-        });
-        
-        const result = await response.json();
-        console.log(result);
-
-        window.location.reload();
+  const handleClick = async () => {
+    const city = weather?.city || weather?.name;
+    if (!city) {
+      console.error("Unable to determine city for dashboard action.");
+      return;
     }
+
+    const response = await fetch("/api", {
+      method: isDashboard ? "DELETE" : "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ city }),
+    });
+
+    if (response.status === 401) {
+      window.location.href = "/login";
+      return;
+    }
+
+    const result = await response.json();
+    console.log(result);
+
+    window.location.reload();
+  };
 
   const buttonText = isDashboard ? "Remove from dashboard" : "Add to Dashboard";
   const buttonClass = isDashboard
