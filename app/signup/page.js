@@ -1,30 +1,45 @@
-"use client";
-import { useState } from "react";
+import { redirect } from "next/navigation";
+import { connectToDB } from "@/app/api/db";
+import { createSession, hashPassword } from "@/authUtils";
 
-export default function SignupPage() {
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
+export default async function SignupPage({ searchParams }) {
+  const params = await searchParams;
+  const error = params?.error;
 
-  const handleSignup = async (e) => {
-    e.preventDefault();
-    setLoading(true);
-    setError("");
+  async function signup(formData) {
+    "use server";
 
-    try {
-      if (!email || !password) {
-        throw new Error("Please enter both email and password.");
-      }
+    const email = formData.get("email")?.toString().trim();
+    const password = formData.get("password")?.toString();
 
-      await new Promise((resolve) => setTimeout(resolve, 1000));
-      console.log("Signup submitted", { email, password });
-    } catch (err) {
-      setError(err.message || "Unknown error");
-    } finally {
-      setLoading(false);
+    if (!email || !password) {
+      redirect("/signup?error=Please+enter+both+email+and+password");
     }
-  };
+
+    const { db } = await connectToDB();
+    const existingUser = await db.collection("users").findOne({ email });
+
+    if (existingUser) {
+      redirect("/signup?error=An+account+with+this+email+already+exists");
+    }
+
+    const passwordHash = await hashPassword(password);
+    const result = await db.collection("users").insertOne({
+      email,
+      passwordHash,
+      name: email,
+      authProvider: "credentials",
+    });
+
+    const user = {
+      _id: result.insertedId,
+      email,
+      name: email,
+    };
+
+    await createSession(user);
+    redirect("/dashboard");
+  }
 
   return (
     <div className="flex flex-col items-center py-10 px-4">
@@ -32,15 +47,21 @@ export default function SignupPage() {
       <p className="text-gray-500 mb-8">Create an account to get started</p>
 
       <form
-        onSubmit={handleSignup}
+        action={signup}
         className="border border-gray-200 rounded-2xl p-8 shadow bg-white w-full max-w-md"
       >
+        {error && (
+          <div className="mb-4 border border-red-200 rounded-xl p-3 bg-red-50 text-red-600 text-sm">
+            {decodeURIComponent(error)}
+          </div>
+        )}
+
         <div className="mb-4">
           <label className="block text-sm font-medium text-gray-700 mb-2">Email</label>
           <input
+            name="email"
             type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
+            required
             className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-400 text-black"
             placeholder="Enter your email"
           />
@@ -49,26 +70,19 @@ export default function SignupPage() {
         <div className="mb-6">
           <label className="block text-sm font-medium text-gray-700 mb-2">Password</label>
           <input
+            name="password"
             type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
+            required
             className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-400 text-black"
             placeholder="Enter your password"
           />
         </div>
 
-        {error && (
-          <div className="mb-4 border border-red-200 rounded-xl p-3 bg-red-50 text-red-600 text-sm">
-            {error}
-          </div>
-        )}
-
         <button
           type="submit"
-          disabled={loading}
-          className="w-full bg-blue-500 text-white py-3 rounded-xl font-semibold hover:bg-blue-600 transition disabled:opacity-50"
+          className="w-full bg-blue-500 text-white py-3 rounded-xl font-semibold hover:bg-blue-600 transition"
         >
-          {loading ? "Signing up..." : "Sign Up"}
+          Sign Up
         </button>
 
         <p className="text-center text-sm text-gray-500 mt-4">

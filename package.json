@@ -9,6 +9,7 @@
     "lint": "eslint"
   },
   "dependencies": {
+    "bcryptjs": "^3.0.3",
     "googleapis": "^174.0.1",
     "jose": "^6.2.8",
     "mongodb": "^7.4.0",
