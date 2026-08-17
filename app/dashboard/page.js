@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { connectToDB } from "@/app/api/db";
 import { getSession } from "@/authUtils";
 import WeatherCard from "@/components/WeatherCard";
+import WeatherAdvisor from "@/components/WeatherAdvisor";
 
 export default async function DashboardPage() {
   const session = await getSession();
@@ -56,6 +57,12 @@ export default async function DashboardPage() {
         Object.values(cities).map((city, index) => (
           <WeatherCard key={index} weather={city} isDashboard={true} />
         ))
+      )}
+
+      {savedCities.length > 0 && (
+        <div className="mt-10">
+          <WeatherAdvisor cities={savedCities.map((c) => c.city)} />
+        </div>
       )}
     </div>
   );
