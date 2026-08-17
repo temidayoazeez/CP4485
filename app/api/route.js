@@ -1,6 +1,6 @@
 import { ObjectId } from "mongodb";
 import { connectToDB } from "./db";
-import { getAuthenticatedUser } from "@/lib/auth";
+import { getSession } from "@/authUtils";
 
 export async function GET(request) {
   const { searchParams } = new URL(request.url);
@@ -15,7 +15,6 @@ export async function GET(request) {
   }
 
   const url = `https://api.openweathermap.org/data/2.5/weather?q=${encodeURIComponent(city)}&units=metric&appid=${apiKey}`;
-
   const res = await fetch(url);
   const data = await res.json();
 
@@ -38,20 +37,17 @@ function validateRequest(body) {
   return { isValid: true, city };
 }
 
-function returnError(error) {
+function returnError(error, status = 400) {
   return new Response(JSON.stringify({ error }), {
-    status: 400,
+    status,
     headers: { "Content-Type": "application/json" },
   });
 }
 
 export async function POST(request) {
-  const user = await getAuthenticatedUser();
-  if (!user) {
-    return new Response(JSON.stringify({ error: "Unauthorized" }), {
-      status: 401,
-      headers: { "Content-Type": "application/json" },
-    });
+  const session = await getSession();
+  if (!session?.userId) {
+    return returnError("Unauthorized", 401);
   }
 
   const body = await request.json();
@@ -61,8 +57,8 @@ export async function POST(request) {
     return returnError(error);
   }
 
+  const userId = new ObjectId(session.userId);
   const { db } = await connectToDB();
-  const userId = new ObjectId(user.userId);
   const existingCity = await db.collection("cities").findOne({ city, userId });
 
   if (existingCity) {
@@ -76,20 +72,14 @@ export async function POST(request) {
 
   return new Response(
     JSON.stringify({ message: "City added to dashboard", insertedId: result.insertedId }),
-    {
-      status: 201,
-      headers: { "Content-Type": "application/json" },
-    }
+    { status: 201, headers: { "Content-Type": "application/json" } }
   );
 }
 
 export async function DELETE(request) {
-  const user = await getAuthenticatedUser();
-  if (!user) {
-    return new Response(JSON.stringify({ error: "Unauthorized" }), {
-      status: 401,
-      headers: { "Content-Type": "application/json" },
-    });
+  const session = await getSession();
+  if (!session?.userId) {
+    return returnError("Unauthorized", 401);
   }
 
   const body = await request.json();
@@ -99,8 +89,8 @@ export async function DELETE(request) {
     return returnError(error);
   }
 
+  const userId = new ObjectId(session.userId);
   const { db } = await connectToDB();
-  const userId = new ObjectId(user.userId);
   const deleted = await db.collection("cities").deleteOne({ city, userId });
 
   if (deleted.deletedCount === 0) {

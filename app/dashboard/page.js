@@ -1,41 +1,57 @@
+import { ObjectId } from "mongodb";
 import { redirect } from "next/navigation";
-import { headers } from "next/headers";
+import { connectToDB } from "@/app/api/db";
+import { getSession } from "@/authUtils";
 import WeatherCard from "@/components/WeatherCard";
-import { getAuthenticatedUser } from "@/lib/auth";
 
 export default async function DashboardPage() {
-  const user = await getAuthenticatedUser();
-  if (!user) {
+  const session = await getSession();
+  if (!session?.userId) {
     redirect("/login");
   }
 
-  const headersList = await headers();
-  const host = headersList.get("host");
-  const protocol = process.env.NODE_ENV === "production" ? "https" : "http";
-  const response = await fetch(`${protocol}://${host}/api/dashboard`, {
-    headers: {
-      cookie: headersList.get("cookie") || "",
-    },
-    cache: "no-store",
+  const { db } = await connectToDB();
+  const user = await db.collection("users").findOne({
+    _id: new ObjectId(session.userId),
   });
 
-  if (!response.ok) {
-    redirect("/login");
-  }
+  const apiKey = process.env.OPENWEATHERMAP_API_KEY;
+  const savedCities = await db
+    .collection("cities")
+    .find({ userId: new ObjectId(session.userId) })
+    .toArray();
 
-  const cities = await response.json();
+  const cities = {};
+  for (const city of savedCities) {
+    const url = `https://api.openweathermap.org/data/2.5/weather?q=${encodeURIComponent(city.city)}&units=metric&appid=${apiKey}`;
+    const res = await fetch(url);
+    cities[city.city] = await res.json();
+  }
 
   return (
     <div className="flex flex-col items-center gap-6 py-10 px-4">
-      <h1 className="text-4xl font-bold mb-2">Dashboard</h1>
-      <p className="text-gray-500 mb-4">
-        Welcome back, {user.name || user.email}
-      </p>
-      <p className="text-sm text-gray-400 mb-8">
-        Your saved cities are listed below
-      </p>
-      {Object.values(cities).length === 0 ? (
-        <p className="text-gray-500">No saved cities yet. Add one from the Weather page.</p>
+      <h1 className="text-4xl font-bold mb-2">📊 Dashboard</h1>
+
+      <div className="flex items-center gap-3 mb-4">
+        {user?.picture && (
+          <img
+            src={user.picture}
+            alt="Profile"
+            className="w-10 h-10 rounded-full"
+          />
+        )}
+        <p className="text-gray-600">
+          Signed in as{" "}
+          <span className="font-semibold">{user?.name || session.email}</span>
+        </p>
+      </div>
+
+      <p className="text-gray-500 mb-8">Your saved cities</p>
+
+      {Object.keys(cities).length === 0 ? (
+        <p className="text-gray-400">
+          No saved cities yet. Add one from the Weather page.
+        </p>
       ) : (
         Object.values(cities).map((city, index) => (
           <WeatherCard key={index} weather={city} isDashboard={true} />
