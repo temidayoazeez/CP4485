@@ -60,9 +60,7 @@ export default async function DashboardPage() {
       )}
 
       {savedCities.length > 0 && (
-        <div className="mt-10">
-          <WeatherAdvisor cities={savedCities.map((c) => c.city)} />
-        </div>
+        <WeatherAdvisor cities={savedCities.map((c) => c.city)} />
       )}
     </div>
   );
