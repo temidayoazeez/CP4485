@@ -14,9 +14,10 @@ export async function GET(request) {
     const oauthUserInfo = await getGoogleUser(code);
     const createdUser = await updateOrCreateUserInfo(oauthUserInfo);
     await createSession(createdUser);
-    redirect("/dashboard");
   } catch (error) {
     const message = encodeURIComponent(error.message || "Google login failed");
     redirect(`/login?error=${message}`);
   }
+
+  redirect("/dashboard");
 }

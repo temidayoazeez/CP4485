@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { getAuthenticatedUser } from "@/lib/auth";
+import { ObjectId } from "mongodb";
+import { connectToDB } from "@/app/api/db";
+import { getSession } from "@/authUtils";
 
 export default async function AuthNav() {
   async function logout() {
@@ -11,9 +13,9 @@ export default async function AuthNav() {
     redirect("/login");
   }
 
-  const user = await getAuthenticatedUser();
+  const session = await getSession();
 
-  if (!user) {
+  if (!session?.userId) {
     return (
       <Link
         href="/login"
@@ -24,18 +26,23 @@ export default async function AuthNav() {
     );
   }
 
+  const { db } = await connectToDB();
+  const user = await db.collection("users").findOne({
+    _id: new ObjectId(session.userId),
+  });
+
   return (
     <div className="flex items-center gap-4">
-      {user.picture && (
-        // eslint-disable-next-line @next/next/no-img-element
+      {user?.picture && (
         <img
           src={user.picture}
-          alt={user.name || "Profile"}
+          alt="Profile"
+          width={40}
           className="w-8 h-8 rounded-full border-2 border-white/50"
         />
       )}
       <span className="text-white/90 text-sm hidden sm:inline">
-        {user.name || user.email}
+        {user?.name || session.email}
       </span>
       <form action={logout}>
         <button

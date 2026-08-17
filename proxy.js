@@ -1,8 +1,8 @@
-import { NextResponse } from "next/server";
+import { NextResponse } from 'next/server';
 import { jwtVerify } from "jose";
 
 export async function proxy(request) {
-  const session = request.cookies.get("session")?.value;
+  const session = request.cookies.get('session')?.value;
   const secret = new TextEncoder().encode(process.env.JWT_SECRET);
 
   try {

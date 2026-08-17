@@ -1,18 +1,18 @@
-import { NextResponse } from "next/server";
 import { ObjectId } from "mongodb";
+import { NextResponse } from "next/server";
 import { connectToDB } from "@/app/api/db";
-import { getAuthenticatedUser } from "@/lib/auth";
+import { getSession } from "@/authUtils";
 
 export async function GET() {
-  const user = await getAuthenticatedUser();
-  if (!user) {
+  const session = await getSession();
+  if (!session?.userId) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
   const { db } = await connectToDB();
   const cities = await db
     .collection("cities")
-    .find({ userId: new ObjectId(user.userId) })
+    .find({ userId: new ObjectId(session.userId) })
     .toArray();
 
   const apiKey = process.env.OPENWEATHERMAP_API_KEY;
